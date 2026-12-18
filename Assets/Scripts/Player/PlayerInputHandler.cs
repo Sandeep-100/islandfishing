@@ -17,12 +17,14 @@ namespace IslandFishing.Player
         private InputAction _lookAction;
         private InputAction _jumpAction;
         private InputAction _sprintAction;
+        private InputAction _interactAction;
 
         // Virtual input overrides for future Android on-screen controls
         private Vector2 _virtualMoveInput;
         private Vector2 _virtualLookInput;
         private bool _virtualSprintHeld;
         private bool _virtualJumpQueued;
+        private bool _virtualInteractQueued;
 
         private bool _jumpQueued;
 
@@ -73,6 +75,7 @@ namespace IslandFishing.Player
             _lookAction = map.FindAction("Look", throwIfNotFound: false);
             _jumpAction = map.FindAction("Jump", throwIfNotFound: false);
             _sprintAction = map.FindAction("Sprint", throwIfNotFound: false);
+            _interactAction = map.FindAction("Interact", throwIfNotFound: false);
         }
 
         private void OnEnable()
@@ -80,6 +83,7 @@ namespace IslandFishing.Player
             if (_moveAction != null) _moveAction.Enable();
             if (_lookAction != null) _lookAction.Enable();
             if (_sprintAction != null) _sprintAction.Enable();
+            if (_interactAction != null) _interactAction.Enable();
 
             if (_jumpAction != null)
             {
@@ -99,6 +103,7 @@ namespace IslandFishing.Player
             if (_moveAction != null) _moveAction.Disable();
             if (_lookAction != null) _lookAction.Disable();
             if (_sprintAction != null) _sprintAction.Disable();
+            if (_interactAction != null) _interactAction.Disable();
         }
 
         private void OnJumpPerformed(InputAction.CallbackContext context)
@@ -120,6 +125,13 @@ namespace IslandFishing.Player
             return false;
         }
 
+        public bool ConsumeInteractPressed()
+        {
+            bool pressed = _virtualInteractQueued || (_interactAction != null && _interactAction.WasPressedThisFrame());
+            _virtualInteractQueued = false;
+            return pressed;
+        }
+
         // --- Future Android Virtual Joystick / Touch API ---
 
         public void SetVirtualMoveInput(Vector2 move) => _virtualMoveInput = move;
@@ -129,5 +141,7 @@ namespace IslandFishing.Player
         public void SetVirtualSprint(bool sprinting) => _virtualSprintHeld = sprinting;
 
         public void TriggerVirtualJump() => _virtualJumpQueued = true;
+
+        public void TriggerVirtualInteract() => _virtualInteractQueued = true;
     }
 }

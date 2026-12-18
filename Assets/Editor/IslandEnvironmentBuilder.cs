@@ -232,7 +232,10 @@ namespace IslandFishing.Editor
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             {
-                UnityEngine.Object.DestroyImmediate(root);
+                if (root.name == "Environment" || root.name == "Directional Light")
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
             }
         }
 
@@ -292,6 +295,9 @@ namespace IslandFishing.Editor
 
         private static void SetupMainCamera()
         {
+            if (Camera.main != null)
+                return;
+
             GameObject camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             Camera cam = camGo.AddComponent<Camera>();

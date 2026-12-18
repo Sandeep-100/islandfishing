@@ -30,6 +30,17 @@ namespace IslandFishing.Player
 
         private Vector3 _horizontalVelocity;
         private float _verticalVelocity;
+        private bool _movementEnabled = true;
+
+        public void SetMovementEnabled(bool enabled)
+        {
+            _movementEnabled = enabled;
+            if (!enabled)
+            {
+                _horizontalVelocity = Vector3.zero;
+                _input.ConsumeJumpPressed();
+            }
+        }
 
         private void Awake()
         {
@@ -57,6 +68,12 @@ namespace IslandFishing.Player
 
         private void HandleHorizontalMovement(float dt)
         {
+            if (!_movementEnabled)
+            {
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, Vector3.zero, deceleration * dt);
+                return;
+            }
+
             Vector2 moveInput = _input.MoveInput;
             Vector3 moveDirection = GetCameraRelativeDirection(moveInput);
 
@@ -81,13 +98,13 @@ namespace IslandFishing.Player
                 _verticalVelocity = groundedStickForce;
             }
 
-            if (isGrounded && _input.ConsumeJumpPressed())
+            if (_movementEnabled && isGrounded && _input.ConsumeJumpPressed())
             {
                 _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
             }
-            else if (!isGrounded)
+            else if (!isGrounded || !_movementEnabled)
             {
-                // Discard queued jump presses while airborne
+                // Discard queued jump presses while airborne or movement is locked
                 _input.ConsumeJumpPressed();
             }
 

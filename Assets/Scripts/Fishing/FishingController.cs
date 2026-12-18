@@ -1,4 +1,5 @@
 using System.Collections;
+using IslandFishing.Collection;
 using IslandFishing.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -22,12 +23,14 @@ namespace IslandFishing.Fishing
             IdleInMode,
             WaitingForBite,
             BiteActive,
-            Reeling
+            Reeling,
+            CatchDecision
         }
 
         [Header("References")]
         [SerializeField] private FishingRod fishingRod;
         [SerializeField] private FishingUI fishingUI;
+        [SerializeField] private FishCollectionManager collectionManager;
         [SerializeField] private GameObject fishPreviewRoot;
         [SerializeField] private Renderer[] fishPreviewRenderers;
 
@@ -45,6 +48,7 @@ namespace IslandFishing.Fishing
 
         private FishingState _state = FishingState.Inactive;
         private FishData _hookedFish;
+        private FishCatchResult _pendingCatch;
         private float _reelProgress;
         private Coroutine _previewRoutine;
         private MaterialPropertyBlock _previewBlock;
@@ -56,6 +60,10 @@ namespace IslandFishing.Fishing
             _biteSystem = GetComponent<FishBiteSystem>();
             _waterDetection = GetComponent<WaterDetectionSystem>();
             _fishSelection = GetComponent<FishSelectionSystem>();
+            if (collectionManager == null)
+            {
+                collectionManager = GetComponent<FishCollectionManager>();
+            }
             _previewBlock = new MaterialPropertyBlock();
 
             if (fishPreviewRoot != null)
@@ -76,6 +84,8 @@ namespace IslandFishing.Fishing
                 fishingUI.OnCastClicked += HandleCastInput;
                 fishingUI.OnReelClicked += HandleReelInput;
                 fishingUI.OnExitClicked += ExitFishingMode;
+                fishingUI.OnKeepFishClicked += HandleKeepFish;
+                fishingUI.OnReleaseFishClicked += HandleReleaseFish;
             }
         }
 
@@ -91,6 +101,8 @@ namespace IslandFishing.Fishing
                 fishingUI.OnCastClicked -= HandleCastInput;
                 fishingUI.OnReelClicked -= HandleReelInput;
                 fishingUI.OnExitClicked -= ExitFishingMode;
+                fishingUI.OnKeepFishClicked -= HandleKeepFish;
+                fishingUI.OnReleaseFishClicked -= HandleReleaseFish;
             }
         }
 
@@ -182,6 +194,12 @@ namespace IslandFishing.Fishing
 
         private void ExitFishingMode()
         {
+            if (_state == FishingState.CatchDecision && _pendingCatch.Fish != null && collectionManager != null)
+            {
+                collectionManager.RegisterCatch(_pendingCatch, keepInInventory: false);
+                _pendingCatch = default;
+            }
+
             _biteSystem.Cancel();
             _state = FishingState.Inactive;
             _hookedFish = null;
@@ -359,9 +377,9 @@ namespace IslandFishing.Fishing
 
         private void CompleteCatch()
         {
-            FishCatchResult result = _fishSelection.CreateCatchResult(_hookedFish);
+            _pendingCatch = _fishSelection.CreateCatchResult(_hookedFish);
             _hookedFish = null;
-            _state = FishingState.IdleInMode;
+            _state = FishingState.CatchDecision;
 
             if (fishingRod != null)
             {
@@ -371,12 +389,48 @@ namespace IslandFishing.Fishing
             if (fishingUI != null)
             {
                 fishingUI.SetReelProgressVisible(false, 0f);
-                fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
+                fishingUI.SetFishingModeUI(true, canCast: false, canReel: false, biteActive: false);
                 fishingUI.HideNotification();
-                fishingUI.ShowCatchResult(result, previewDurationSeconds);
+                fishingUI.ShowCatchResult(_pendingCatch, durationSeconds: 0f);
             }
 
-            ShowFishPreview(result.Fish);
+            ShowFishPreview(_pendingCatch.Fish);
+        }
+
+        private void HandleKeepFish()
+        {
+            ResolveCatchDecision(keepInInventory: true);
+        }
+
+        private void HandleReleaseFish()
+        {
+            ResolveCatchDecision(keepInInventory: false);
+        }
+
+        private void ResolveCatchDecision(bool keepInInventory)
+        {
+            if (_state != FishingState.CatchDecision)
+                return;
+
+            string fishName = _pendingCatch.Fish != null ? _pendingCatch.Fish.FishName : "Fish";
+            if (collectionManager != null && _pendingCatch.Fish != null)
+            {
+                collectionManager.RegisterCatch(_pendingCatch, keepInInventory);
+            }
+
+            _pendingCatch = default;
+            _state = FishingState.IdleInMode;
+            HideFishPreview();
+
+            if (fishingUI != null)
+            {
+                fishingUI.HideCatchResult();
+                fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
+                string msg = keepInInventory
+                    ? $"Kept {fishName} in inventory!"
+                    : $"Released {fishName} (logged in Encyclopedia)!";
+                fishingUI.ShowNotification(msg, 2.2f);
+            }
         }
 
         private void ShowFishPreview(FishData fish)

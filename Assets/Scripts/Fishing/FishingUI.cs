@@ -26,6 +26,8 @@ namespace IslandFishing.Fishing
         [SerializeField] private Text catchNameText;
         [SerializeField] private Text catchRarityText;
         [SerializeField] private Text catchWeightText;
+        [SerializeField] private Button keepFishButton;
+        [SerializeField] private Button releaseFishButton;
 
         [Header("Buttons")]
         [SerializeField] private Button interactButton;
@@ -45,6 +47,8 @@ namespace IslandFishing.Fishing
         public event Action OnCastClicked;
         public event Action OnReelClicked;
         public event Action OnExitClicked;
+        public event Action OnKeepFishClicked;
+        public event Action OnReleaseFishClicked;
 
         private Coroutine _notificationRoutine;
         private Coroutine _catchCardRoutine;
@@ -55,6 +59,8 @@ namespace IslandFishing.Fishing
             if (castButton != null) castButton.onClick.AddListener(() => OnCastClicked?.Invoke());
             if (reelButton != null) reelButton.onClick.AddListener(() => OnReelClicked?.Invoke());
             if (exitButton != null) exitButton.onClick.AddListener(() => OnExitClicked?.Invoke());
+            if (keepFishButton != null) keepFishButton.onClick.AddListener(() => OnKeepFishClicked?.Invoke());
+            if (releaseFishButton != null) releaseFishButton.onClick.AddListener(() => OnReleaseFishClicked?.Invoke());
 
             SetInteractPromptVisible(false);
             SetFishingModeUI(false, canCast: false, canReel: false, biteActive: false);

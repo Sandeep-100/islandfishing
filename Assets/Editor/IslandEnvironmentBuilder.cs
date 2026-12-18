@@ -59,12 +59,12 @@ namespace IslandFishing.Editor
             Material canopyWarmMat = CreateSimpleLitMaterial("M_TreeCanopyC", new Color(0.49f, 0.69f, 0.31f, 1.0f), 0.12f, transparent: false);
 
             Material bushMat = CreateSimpleLitMaterial("M_Bush", new Color(0.33f, 0.60f, 0.28f, 1.0f), 0.12f, transparent: false);
-            Material plantMat = CreateSimpleLitMaterial("M_SmallPlant", new Color(0.40f, 0.68f, 0.32f, 1.0f), 0.10f, transparent: false);
-            Material reedMat = CreateSimpleLitMaterial("M_PondReed", new Color(0.45f, 0.62f, 0.28f, 1.0f), 0.10f, transparent: false);
+            Material plantMat = CreateSimpleLitMaterial("M_SmallPlant", new Color(0.40f, 0.68f, 0.32f, 1.0f), 0.05f, transparent: false, doubleSided: true);
+            Material reedMat = CreateSimpleLitMaterial("M_PondReed", new Color(0.45f, 0.62f, 0.28f, 1.0f), 0.05f, transparent: false, doubleSided: true);
 
-            Material flowerYellowMat = CreateSimpleLitMaterial("M_Flower_Yellow", new Color(0.95f, 0.82f, 0.30f, 1.0f), 0.10f, transparent: false);
-            Material flowerBlueMat = CreateSimpleLitMaterial("M_Flower_Blue", new Color(0.48f, 0.74f, 0.94f, 1.0f), 0.10f, transparent: false);
-            Material flowerCoralMat = CreateSimpleLitMaterial("M_Flower_Coral", new Color(0.93f, 0.55f, 0.52f, 1.0f), 0.10f, transparent: false);
+            Material flowerYellowMat = CreateSimpleLitMaterial("M_Flower_Yellow", new Color(0.95f, 0.82f, 0.30f, 1.0f), 0.05f, transparent: false, doubleSided: true);
+            Material flowerBlueMat = CreateSimpleLitMaterial("M_Flower_Blue", new Color(0.48f, 0.74f, 0.94f, 1.0f), 0.05f, transparent: false, doubleSided: true);
+            Material flowerCoralMat = CreateSimpleLitMaterial("M_Flower_Coral", new Color(0.93f, 0.55f, 0.52f, 1.0f), 0.05f, transparent: false, doubleSided: true);
 
             Material rockWarmMat = CreateSimpleLitMaterial("M_RockWarm", new Color(0.54f, 0.51f, 0.47f, 1.0f), 0.14f, transparent: false);
             Material rockSandMat = CreateSimpleLitMaterial("M_RockSandstone", new Color(0.67f, 0.59f, 0.49f, 1.0f), 0.12f, transparent: false);
@@ -442,6 +442,7 @@ namespace IslandFishing.Editor
             Terrain terrain = terrainGo.GetComponent<Terrain>();
             terrain.materialTemplate = terrainMat;
             terrain.heightmapPixelError = 6f;
+            terrain.basemapDistance = 2000f;
             terrain.drawTreesAndFoliage = false;
 
             return terrain;
@@ -1139,14 +1140,10 @@ namespace IslandFishing.Editor
                 verts.Add(forward * (len * 0.55f) + Vector3.up * (height * 0.78f) + right * width);
                 verts.Add(forward * len + Vector3.up * (height * 0.35f));
 
-                // Double-sided triangles
+                // Single-sided triangles (rendered double-sided via material CullMode.Off for clean normals)
                 tris.Add(idx + 0); tris.Add(idx + 2); tris.Add(idx + 1);
                 tris.Add(idx + 1); tris.Add(idx + 2); tris.Add(idx + 3);
                 tris.Add(idx + 2); tris.Add(idx + 4); tris.Add(idx + 3);
-
-                tris.Add(idx + 1); tris.Add(idx + 2); tris.Add(idx + 0);
-                tris.Add(idx + 3); tris.Add(idx + 2); tris.Add(idx + 1);
-                tris.Add(idx + 3); tris.Add(idx + 4); tris.Add(idx + 2);
             }
 
             Mesh mesh = new Mesh { name = name };
@@ -1184,10 +1181,6 @@ namespace IslandFishing.Editor
                 tris.Add(idx + 0); tris.Add(idx + 2); tris.Add(idx + 1);
                 tris.Add(idx + 1); tris.Add(idx + 2); tris.Add(idx + 3);
                 tris.Add(idx + 2); tris.Add(idx + 4); tris.Add(idx + 3);
-
-                tris.Add(idx + 1); tris.Add(idx + 2); tris.Add(idx + 0);
-                tris.Add(idx + 3); tris.Add(idx + 2); tris.Add(idx + 1);
-                tris.Add(idx + 3); tris.Add(idx + 4); tris.Add(idx + 2);
             }
 
             Mesh mesh = new Mesh { name = name };
@@ -1225,9 +1218,6 @@ namespace IslandFishing.Editor
                 int pNext = 2 + ((i + 1) % petals) * 2;
                 tris.Add(0); tris.Add(p); tris.Add(m);
                 tris.Add(0); tris.Add(m); tris.Add(pNext);
-                // Underside
-                tris.Add(0); tris.Add(m); tris.Add(p);
-                tris.Add(0); tris.Add(pNext); tris.Add(m);
             }
 
             // Simple stem triangle
@@ -1235,7 +1225,6 @@ namespace IslandFishing.Editor
             verts.Add(new Vector3(0.02f, 0f, 0f));
             int sBase = verts.Count - 2;
             tris.Add(sBase); tris.Add(0); tris.Add(sBase + 1);
-            tris.Add(sBase + 1); tris.Add(0); tris.Add(sBase);
 
             Mesh mesh = new Mesh { name = name };
             mesh.SetVertices(verts);
@@ -1302,13 +1291,22 @@ namespace IslandFishing.Editor
 
             mat.name = "M_IslandTerrain";
             mat.enableInstancing = true;
+            mat.SetFloat("_Glossiness", 0f);
+            mat.SetFloat("_Smoothness0", 0f);
+            mat.SetFloat("_Smoothness1", 0f);
+            mat.SetFloat("_Smoothness2", 0f);
+            mat.SetFloat("_Smoothness3", 0f);
+            mat.SetFloat("_EnvironmentReflections", 0f);
+            mat.SetFloat("_SpecularHighlights", 0f);
+            mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
 
             string path = $"{MaterialsFolder}/M_IslandTerrain.mat";
             SaveOrReplaceAsset(mat, path);
             return AssetDatabase.LoadAssetAtPath<Material>(path);
         }
 
-        private static Material CreateSimpleLitMaterial(string name, Color color, float smoothness, bool transparent)
+        private static Material CreateSimpleLitMaterial(string name, Color color, float smoothness, bool transparent, bool doubleSided = false)
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Simple Lit");
             if (shader == null)
@@ -1321,6 +1319,7 @@ namespace IslandFishing.Editor
             mat.enableInstancing = true;
             mat.SetColor("_BaseColor", color);
             mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_Cull", doubleSided ? (float)CullMode.Off : (float)CullMode.Back);
 
             if (transparent)
             {
@@ -1338,6 +1337,9 @@ namespace IslandFishing.Editor
                 mat.SetInt("_SrcBlend", (int)BlendMode.One);
                 mat.SetInt("_DstBlend", (int)BlendMode.Zero);
                 mat.SetInt("_ZWrite", 1);
+                mat.SetFloat("_SpecularHighlights", 0f);
+                mat.SetColor("_SpecColor", Color.black);
+                mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
                 mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 mat.renderQueue = (int)RenderQueue.Geometry;
             }

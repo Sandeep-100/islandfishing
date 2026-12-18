@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace IslandFishing.Fishing
 {
     /// <summary>
-    /// Manages the fishing interaction prompt, Cast/Reel/Exit buttons, and bite/catch notifications,
-    /// while coordinating visibility with mobile movement controls.
+    /// Manages the fishing interaction prompt, Cast/Reel/Exit buttons, reel progress bar,
+    /// bite notifications, and catch result presentation.
     /// </summary>
     public class FishingUI : MonoBehaviour
     {
@@ -16,6 +16,16 @@ namespace IslandFishing.Fishing
         [SerializeField] private GameObject fishingControlsRoot;
         [SerializeField] private GameObject notificationRoot;
         [SerializeField] private Text notificationText;
+
+        [Header("Reel Progress")]
+        [SerializeField] private GameObject reelProgressRoot;
+        [SerializeField] private Image reelProgressFill;
+
+        [Header("Catch Result Card")]
+        [SerializeField] private GameObject catchResultRoot;
+        [SerializeField] private Text catchNameText;
+        [SerializeField] private Text catchRarityText;
+        [SerializeField] private Text catchWeightText;
 
         [Header("Buttons")]
         [SerializeField] private Button interactButton;
@@ -37,6 +47,7 @@ namespace IslandFishing.Fishing
         public event Action OnExitClicked;
 
         private Coroutine _notificationRoutine;
+        private Coroutine _catchCardRoutine;
 
         private void Awake()
         {
@@ -47,6 +58,8 @@ namespace IslandFishing.Fishing
 
             SetInteractPromptVisible(false);
             SetFishingModeUI(false, canCast: false, canReel: false, biteActive: false);
+            SetReelProgressVisible(false, 0f);
+            HideCatchResult();
             HideNotification();
         }
 
@@ -92,6 +105,66 @@ namespace IslandFishing.Fishing
             }
         }
 
+        public void SetReelProgressVisible(bool visible, float normalizedProgress)
+        {
+            if (reelProgressRoot != null)
+            {
+                reelProgressRoot.SetActive(visible);
+            }
+
+            if (reelProgressFill != null)
+            {
+                reelProgressFill.fillAmount = Mathf.Clamp01(normalizedProgress);
+            }
+        }
+
+        public void ShowCatchResult(FishCatchResult result, float durationSeconds = 3.2f)
+        {
+            if (catchResultRoot == null || result.Fish == null)
+                return;
+
+            if (_catchCardRoutine != null)
+            {
+                StopCoroutine(_catchCardRoutine);
+            }
+
+            if (catchNameText != null)
+            {
+                catchNameText.text = result.Fish.FishName;
+            }
+
+            if (catchRarityText != null)
+            {
+                catchRarityText.text = result.Fish.Rarity.ToString().ToUpperInvariant();
+                catchRarityText.color = GetRarityColor(result.Fish.Rarity);
+            }
+
+            if (catchWeightText != null)
+            {
+                catchWeightText.text = $"{result.WeightKg:0.00} kg";
+            }
+
+            catchResultRoot.SetActive(true);
+            if (durationSeconds > 0f)
+            {
+                _catchCardRoutine = StartCoroutine(HideCatchCardAfterDelay(durationSeconds));
+            }
+        }
+
+        public void HideCatchResult()
+        {
+            if (_catchCardRoutine != null)
+            {
+                StopCoroutine(_catchCardRoutine);
+                _catchCardRoutine = null;
+            }
+
+            if (catchResultRoot != null)
+            {
+                catchResultRoot.SetActive(false);
+            }
+        }
+
         public void ShowNotification(string message, float durationSeconds = 2.5f)
         {
             if (notificationRoot == null || notificationText == null)
@@ -125,6 +198,19 @@ namespace IslandFishing.Fishing
             }
         }
 
+        private Color GetRarityColor(FishRarity rarity)
+        {
+            switch (rarity)
+            {
+                case FishRarity.Uncommon:
+                    return new Color(0.98f, 0.80f, 0.32f, 1f);
+                case FishRarity.Rare:
+                    return new Color(0.42f, 0.86f, 1.0f, 1f);
+                default:
+                    return new Color(0.86f, 0.90f, 0.94f, 1f);
+            }
+        }
+
         private IEnumerator HideNotificationAfterDelay(float seconds)
         {
             yield return new WaitForSeconds(seconds);
@@ -133,6 +219,16 @@ namespace IslandFishing.Fishing
                 notificationRoot.SetActive(false);
             }
             _notificationRoutine = null;
+        }
+
+        private IEnumerator HideCatchCardAfterDelay(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (catchResultRoot != null)
+            {
+                catchResultRoot.SetActive(false);
+            }
+            _catchCardRoutine = null;
         }
     }
 }

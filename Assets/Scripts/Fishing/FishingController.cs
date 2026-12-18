@@ -1,3 +1,4 @@
+using System.Collections;
 using IslandFishing.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,12 +7,13 @@ namespace IslandFishing.Fishing
 {
     /// <summary>
     /// Coordinates entering/exiting fishing mode, casting into any eligible WaterBody,
-    /// bite events, and reeling.
+    /// fish selection, difficulty-based reeling, and catch presentation.
     /// </summary>
     [RequireComponent(typeof(PlayerMovement))]
     [RequireComponent(typeof(PlayerInputHandler))]
     [RequireComponent(typeof(FishBiteSystem))]
     [RequireComponent(typeof(WaterDetectionSystem))]
+    [RequireComponent(typeof(FishSelectionSystem))]
     public class FishingController : MonoBehaviour
     {
         private enum FishingState
@@ -19,19 +21,33 @@ namespace IslandFishing.Fishing
             Inactive,
             IdleInMode,
             WaitingForBite,
-            BiteActive
+            BiteActive,
+            Reeling
         }
 
         [Header("References")]
         [SerializeField] private FishingRod fishingRod;
         [SerializeField] private FishingUI fishingUI;
+        [SerializeField] private GameObject fishPreviewRoot;
+        [SerializeField] private Renderer[] fishPreviewRenderers;
+
+        [Header("Reeling Tuning")]
+        [SerializeField] private float initialReelProgress = 0.35f;
+        [SerializeField] private float baseTapProgressGain = 0.28f;
+        [SerializeField] private float resistanceDecaySpeed = 0.24f;
+        [SerializeField] private float previewDurationSeconds = 2.8f;
 
         private PlayerMovement _movement;
         private PlayerInputHandler _input;
         private FishBiteSystem _biteSystem;
         private WaterDetectionSystem _waterDetection;
+        private FishSelectionSystem _fishSelection;
 
         private FishingState _state = FishingState.Inactive;
+        private FishData _hookedFish;
+        private float _reelProgress;
+        private Coroutine _previewRoutine;
+        private MaterialPropertyBlock _previewBlock;
 
         private void Awake()
         {
@@ -39,6 +55,13 @@ namespace IslandFishing.Fishing
             _input = GetComponent<PlayerInputHandler>();
             _biteSystem = GetComponent<FishBiteSystem>();
             _waterDetection = GetComponent<WaterDetectionSystem>();
+            _fishSelection = GetComponent<FishSelectionSystem>();
+            _previewBlock = new MaterialPropertyBlock();
+
+            if (fishPreviewRoot != null)
+            {
+                fishPreviewRoot.SetActive(false);
+            }
         }
 
         private void OnEnable()
@@ -78,7 +101,6 @@ namespace IslandFishing.Fishing
                 HandleInteractInput();
             }
 
-            // Editor convenience: Space casts or reels while in fishing mode
             Keyboard kb = Keyboard.current;
             if (_state != FishingState.Inactive && kb != null && kb.spaceKey.wasPressedThisFrame)
             {
@@ -90,6 +112,16 @@ namespace IslandFishing.Fishing
                 {
                     HandleReelInput();
                 }
+            }
+
+            if (_state == FishingState.Reeling && _hookedFish != null)
+            {
+                UpdateReeling(Time.deltaTime);
+            }
+
+            if (fishPreviewRoot != null && fishPreviewRoot.activeSelf)
+            {
+                fishPreviewRoot.transform.Rotate(0f, 65f * Time.deltaTime, 0f, Space.Self);
             }
         }
 
@@ -119,9 +151,9 @@ namespace IslandFishing.Fishing
         private void EnterFishingMode()
         {
             _state = FishingState.IdleInMode;
+            _hookedFish = null;
             _movement.SetMovementEnabled(false);
 
-            // Face toward the detected valid cast point
             Vector3 toCast = _waterDetection.ValidCastPoint - transform.position;
             toCast.y = 0f;
             if (toCast.sqrMagnitude > 0.01f)
@@ -138,6 +170,8 @@ namespace IslandFishing.Fishing
             if (fishingUI != null)
             {
                 fishingUI.SetInteractPromptVisible(false);
+                fishingUI.SetReelProgressVisible(false, 0f);
+                fishingUI.HideCatchResult();
                 fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
                 string waterName = _waterDetection.CurrentWaterBody != null
                     ? _waterDetection.CurrentWaterBody.DisplayName
@@ -150,7 +184,9 @@ namespace IslandFishing.Fishing
         {
             _biteSystem.Cancel();
             _state = FishingState.Inactive;
+            _hookedFish = null;
             _movement.SetMovementEnabled(true);
+            HideFishPreview();
 
             if (fishingRod != null)
             {
@@ -162,6 +198,8 @@ namespace IslandFishing.Fishing
             if (fishingUI != null)
             {
                 fishingUI.SetFishingModeUI(false, canCast: false, canReel: false, biteActive: false);
+                fishingUI.SetReelProgressVisible(false, 0f);
+                fishingUI.HideCatchResult();
                 fishingUI.SetInteractPromptVisible(canStillFish);
                 fishingUI.HideNotification();
             }
@@ -181,6 +219,8 @@ namespace IslandFishing.Fishing
                 return;
             }
 
+            HideFishPreview();
+            _hookedFish = null;
             _state = FishingState.WaitingForBite;
 
             if (fishingRod != null)
@@ -190,6 +230,8 @@ namespace IslandFishing.Fishing
 
             if (fishingUI != null)
             {
+                fishingUI.HideCatchResult();
+                fishingUI.SetReelProgressVisible(false, 0f);
                 fishingUI.SetFishingModeUI(true, canCast: false, canReel: true, biteActive: false);
                 fishingUI.ShowNotification("Waiting for a bite...", 2.0f);
             }
@@ -202,6 +244,7 @@ namespace IslandFishing.Fishing
             if (_state != FishingState.WaitingForBite)
                 return;
 
+            _hookedFish = _fishSelection.SelectFishForWater(_waterDetection.CurrentWaterBody);
             _state = FishingState.BiteActive;
 
             if (fishingRod != null)
@@ -212,7 +255,7 @@ namespace IslandFishing.Fishing
             if (fishingUI != null)
             {
                 fishingUI.SetFishingModeUI(true, canCast: false, canReel: true, biteActive: true);
-                fishingUI.ShowNotification("A fish is biting! Reel now!", 0f);
+                fishingUI.ShowNotification("A fish is biting! Tap Reel!", 0f);
             }
         }
 
@@ -221,6 +264,7 @@ namespace IslandFishing.Fishing
             if (_state != FishingState.BiteActive)
                 return;
 
+            _hookedFish = null;
             _state = FishingState.IdleInMode;
 
             if (fishingRod != null)
@@ -230,6 +274,7 @@ namespace IslandFishing.Fishing
 
             if (fishingUI != null)
             {
+                fishingUI.SetReelProgressVisible(false, 0f);
                 fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
                 fishingUI.ShowNotification("The fish got away!", 2.2f);
             }
@@ -240,22 +285,35 @@ namespace IslandFishing.Fishing
             if (_state == FishingState.BiteActive)
             {
                 _biteSystem.Cancel();
-                _state = FishingState.IdleInMode;
-
-                if (fishingRod != null)
-                {
-                    fishingRod.HideLine();
-                }
+                _state = FishingState.Reeling;
+                _reelProgress = initialReelProgress;
 
                 if (fishingUI != null)
                 {
-                    fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
-                    fishingUI.ShowNotification("Nice catch! You caught a fish!", 2.6f);
+                    fishingUI.SetFishingModeUI(true, canCast: false, canReel: true, biteActive: true);
+                    fishingUI.SetReelProgressVisible(true, _reelProgress);
+                    fishingUI.ShowNotification("Keep reeling!", 0f);
+                }
+            }
+            else if (_state == FishingState.Reeling && _hookedFish != null)
+            {
+                float tapGain = baseTapProgressGain * (1f - _hookedFish.CatchDifficulty * 0.48f);
+                _reelProgress = Mathf.Clamp01(_reelProgress + tapGain);
+
+                if (fishingUI != null)
+                {
+                    fishingUI.SetReelProgressVisible(true, _reelProgress);
+                }
+
+                if (_reelProgress >= 1f)
+                {
+                    CompleteCatch();
                 }
             }
             else if (_state == FishingState.WaitingForBite)
             {
                 _biteSystem.Cancel();
+                _hookedFish = null;
                 _state = FishingState.IdleInMode;
 
                 if (fishingRod != null)
@@ -265,10 +323,110 @@ namespace IslandFishing.Fishing
 
                 if (fishingUI != null)
                 {
+                    fishingUI.SetReelProgressVisible(false, 0f);
                     fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
                     fishingUI.ShowNotification("Reeled too early!", 2.0f);
                 }
             }
+        }
+
+        private void UpdateReeling(float dt)
+        {
+            _reelProgress -= _hookedFish.Resistance * resistanceDecaySpeed * dt;
+            if (fishingUI != null)
+            {
+                fishingUI.SetReelProgressVisible(true, _reelProgress);
+            }
+
+            if (_reelProgress <= 0f)
+            {
+                _hookedFish = null;
+                _state = FishingState.IdleInMode;
+
+                if (fishingRod != null)
+                {
+                    fishingRod.HideLine();
+                }
+
+                if (fishingUI != null)
+                {
+                    fishingUI.SetReelProgressVisible(false, 0f);
+                    fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
+                    fishingUI.ShowNotification("The fish broke free!", 2.2f);
+                }
+            }
+        }
+
+        private void CompleteCatch()
+        {
+            FishCatchResult result = _fishSelection.CreateCatchResult(_hookedFish);
+            _hookedFish = null;
+            _state = FishingState.IdleInMode;
+
+            if (fishingRod != null)
+            {
+                fishingRod.HideLine();
+            }
+
+            if (fishingUI != null)
+            {
+                fishingUI.SetReelProgressVisible(false, 0f);
+                fishingUI.SetFishingModeUI(true, canCast: true, canReel: false, biteActive: false);
+                fishingUI.HideNotification();
+                fishingUI.ShowCatchResult(result, previewDurationSeconds);
+            }
+
+            ShowFishPreview(result.Fish);
+        }
+
+        private void ShowFishPreview(FishData fish)
+        {
+            if (fishPreviewRoot == null || fish == null)
+                return;
+
+            if (_previewRoutine != null)
+            {
+                StopCoroutine(_previewRoutine);
+            }
+
+            if (fishPreviewRenderers != null)
+            {
+                _previewBlock.SetColor("_BaseColor", fish.PreviewTint);
+                foreach (Renderer r in fishPreviewRenderers)
+                {
+                    if (r != null)
+                    {
+                        r.SetPropertyBlock(_previewBlock);
+                    }
+                }
+            }
+
+            fishPreviewRoot.SetActive(true);
+            _previewRoutine = StartCoroutine(HidePreviewAfterDelay(previewDurationSeconds));
+        }
+
+        private void HideFishPreview()
+        {
+            if (_previewRoutine != null)
+            {
+                StopCoroutine(_previewRoutine);
+                _previewRoutine = null;
+            }
+
+            if (fishPreviewRoot != null)
+            {
+                fishPreviewRoot.SetActive(false);
+            }
+        }
+
+        private IEnumerator HidePreviewAfterDelay(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (fishPreviewRoot != null)
+            {
+                fishPreviewRoot.SetActive(false);
+            }
+            _previewRoutine = null;
         }
     }
 }

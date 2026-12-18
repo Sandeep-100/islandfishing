@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace IslandFishing.Fishing
@@ -21,6 +22,7 @@ namespace IslandFishing.Fishing
         [SerializeField] private string displayName = "Water";
         [SerializeField] private bool isFishable = true;
         [SerializeField] private float minCastDepth = 0.20f;
+        [SerializeField] private FishData[] availableFish;
 
         private Collider _collider;
 
@@ -28,6 +30,7 @@ namespace IslandFishing.Fishing
         public string DisplayName => displayName;
         public bool IsFishable => isFishable;
         public float MinCastDepth => minCastDepth;
+        public IReadOnlyList<FishData> AvailableFish => availableFish;
         public float SurfaceY => transform.position.y;
         public Collider WaterCollider => _collider != null ? _collider : (_collider = GetComponent<Collider>());
 

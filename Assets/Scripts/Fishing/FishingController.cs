@@ -50,8 +50,27 @@ namespace IslandFishing.Fishing
         private FishData _hookedFish;
         private FishCatchResult _pendingCatch;
         private float _reelProgress;
+        private float _reelSpeedMultiplier = 1f;
+        private float _resistanceControl;
+        private float _initialProgressBonus;
+        private float _maxLineStrengthKg = 2.5f;
+        private float _lineDurabilityMultiplier = 1f;
         private Coroutine _previewRoutine;
         private MaterialPropertyBlock _previewBlock;
+
+        public void SetEquipmentModifiers(
+            float reelSpeedMultiplier,
+            float resistanceControl,
+            float initialProgressBonus,
+            float maxLineStrengthKg,
+            float lineDurabilityMultiplier)
+        {
+            _reelSpeedMultiplier = Mathf.Max(0.5f, reelSpeedMultiplier);
+            _resistanceControl = Mathf.Clamp(resistanceControl, 0f, 0.7f);
+            _initialProgressBonus = Mathf.Clamp(initialProgressBonus, 0f, 0.35f);
+            _maxLineStrengthKg = Mathf.Max(0.5f, maxLineStrengthKg);
+            _lineDurabilityMultiplier = Mathf.Max(0.5f, lineDurabilityMultiplier);
+        }
 
         private void Awake()
         {
@@ -254,7 +273,8 @@ namespace IslandFishing.Fishing
                 fishingUI.ShowNotification("Waiting for a bite...", 2.0f);
             }
 
-            _biteSystem.StartWaitingForBite();
+            bool isFreshwater = _waterDetection.CurrentWaterBody != null && _waterDetection.CurrentWaterBody.Type != WaterType.Ocean;
+            _biteSystem.StartWaitingForBite(isFreshwater);
         }
 
         private void HandleFishBite()
@@ -304,7 +324,7 @@ namespace IslandFishing.Fishing
             {
                 _biteSystem.Cancel();
                 _state = FishingState.Reeling;
-                _reelProgress = initialReelProgress;
+                _reelProgress = Mathf.Clamp01(initialReelProgress + _initialProgressBonus);
 
                 if (fishingUI != null)
                 {
@@ -315,7 +335,7 @@ namespace IslandFishing.Fishing
             }
             else if (_state == FishingState.Reeling && _hookedFish != null)
             {
-                float tapGain = baseTapProgressGain * (1f - _hookedFish.CatchDifficulty * 0.48f);
+                float tapGain = baseTapProgressGain * _reelSpeedMultiplier * (1f - _hookedFish.CatchDifficulty * 0.48f);
                 _reelProgress = Mathf.Clamp01(_reelProgress + tapGain);
 
                 if (fishingUI != null)
@@ -350,7 +370,10 @@ namespace IslandFishing.Fishing
 
         private void UpdateReeling(float dt)
         {
-            _reelProgress -= _hookedFish.Resistance * resistanceDecaySpeed * dt;
+            float controlFactor = 1f - _resistanceControl;
+            float lineStrain = _hookedFish.MaxWeightKg > _maxLineStrengthKg ? 1.25f : 1.0f;
+            float decay = _hookedFish.Resistance * resistanceDecaySpeed * controlFactor * lineStrain / _lineDurabilityMultiplier;
+            _reelProgress -= decay * dt;
             if (fishingUI != null)
             {
                 fishingUI.SetReelProgressVisible(true, _reelProgress);

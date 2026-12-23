@@ -11,6 +11,29 @@ namespace IslandFishing.Fishing
         [Header("Fallback Fish Pool")]
         [SerializeField] private FishData[] defaultFishPool;
 
+        private float _uncommonWeightMultiplier = 1f;
+        private float _rareWeightMultiplier = 1f;
+
+        public void SetRarityModifiers(float uncommonMultiplier, float rareMultiplier)
+        {
+            _uncommonWeightMultiplier = Mathf.Max(0.1f, uncommonMultiplier);
+            _rareWeightMultiplier = Mathf.Max(0.1f, rareMultiplier);
+        }
+
+        private float GetEffectiveSpawnWeight(FishData fish)
+        {
+            float baseWeight = Mathf.Max(0.01f, fish.SpawnWeight);
+            switch (fish.Rarity)
+            {
+                case FishRarity.Uncommon:
+                    return baseWeight * _uncommonWeightMultiplier;
+                case FishRarity.Rare:
+                    return baseWeight * _rareWeightMultiplier;
+                default:
+                    return baseWeight;
+            }
+        }
+
         public FishData SelectFishForWater(WaterBody waterBody)
         {
             IReadOnlyList<FishData> pool = waterBody != null && waterBody.AvailableFish != null && waterBody.AvailableFish.Count > 0
@@ -25,7 +48,7 @@ namespace IslandFishing.Fishing
             {
                 if (pool[i] != null)
                 {
-                    totalWeight += Mathf.Max(0.01f, pool[i].SpawnWeight);
+                    totalWeight += GetEffectiveSpawnWeight(pool[i]);
                 }
             }
 
@@ -41,7 +64,7 @@ namespace IslandFishing.Fishing
                 if (candidate == null)
                     continue;
 
-                cumulative += Mathf.Max(0.01f, candidate.SpawnWeight);
+                cumulative += GetEffectiveSpawnWeight(candidate);
                 if (roll <= cumulative)
                 {
                     return candidate;

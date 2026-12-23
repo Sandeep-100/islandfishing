@@ -21,11 +21,21 @@ namespace IslandFishing.Fishing
         public bool IsBiteActive { get; private set; }
 
         private Coroutine _biteRoutine;
+        private float _biteSpeedMultiplier = 1f;
+        private float _freshwaterAttractionMultiplier = 1f;
+        private float _biteWindowBonusSeconds;
 
-        public void StartWaitingForBite()
+        public void SetTimingModifiers(float biteSpeedMultiplier, float freshwaterAttractionMultiplier, float biteWindowBonusSeconds)
+        {
+            _biteSpeedMultiplier = Mathf.Max(0.5f, biteSpeedMultiplier);
+            _freshwaterAttractionMultiplier = Mathf.Max(0.5f, freshwaterAttractionMultiplier);
+            _biteWindowBonusSeconds = Mathf.Max(0f, biteWindowBonusSeconds);
+        }
+
+        public void StartWaitingForBite(bool isFreshwater = false)
         {
             Cancel();
-            _biteRoutine = StartCoroutine(BiteSequenceRoutine());
+            _biteRoutine = StartCoroutine(BiteSequenceRoutine(isFreshwater));
         }
 
         public void Cancel()
@@ -40,19 +50,20 @@ namespace IslandFishing.Fishing
             IsBiteActive = false;
         }
 
-        private IEnumerator BiteSequenceRoutine()
+        private IEnumerator BiteSequenceRoutine(bool isFreshwater)
         {
             IsWaiting = true;
             IsBiteActive = false;
 
-            float waitDuration = UnityEngine.Random.Range(minWaitSeconds, Mathf.Max(minWaitSeconds, maxWaitSeconds));
-            yield return new WaitForSeconds(waitDuration);
+            float speedFactor = _biteSpeedMultiplier * (isFreshwater ? _freshwaterAttractionMultiplier : 1f);
+            float waitDuration = UnityEngine.Random.Range(minWaitSeconds, Mathf.Max(minWaitSeconds, maxWaitSeconds)) / Mathf.Max(0.5f, speedFactor);
+            yield return new WaitForSeconds(Mathf.Max(0.5f, waitDuration));
 
             IsWaiting = false;
             IsBiteActive = true;
             OnFishBite?.Invoke();
 
-            yield return new WaitForSeconds(biteWindowSeconds);
+            yield return new WaitForSeconds(biteWindowSeconds + _biteWindowBonusSeconds);
 
             if (IsBiteActive)
             {

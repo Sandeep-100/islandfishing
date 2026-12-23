@@ -34,10 +34,20 @@ namespace IslandFishing.Fishing
         private readonly Collider[] _waterOverlapBuffer = new Collider[8];
         private readonly RaycastHit[] _rayBuffer = new RaycastHit[8];
         private float _nextCheckTime;
+        private float _baseMaxCastDistance;
 
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();
+            _baseMaxCastDistance = maxCastDistance;
+        }
+
+        public void SetCastDistanceBonus(float bonusMeters)
+        {
+            if (_baseMaxCastDistance <= 0f)
+                _baseMaxCastDistance = maxCastDistance;
+
+            maxCastDistance = Mathf.Max(minCastDistance + 0.5f, _baseMaxCastDistance + Mathf.Max(0f, bonusMeters));
         }
 
         private void Update()

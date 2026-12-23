@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7ac8ddc2fa1124479a620c107a06e75, type: 3}
+  m_Name: Equip_Reel_Basic
+  m_EditorClassIdentifier: Assembly-CSharp::IslandFishing.Equipment.FishingEquipmentData
+  equipmentId: reel_basic
+  displayName: Basic Reel
+  category: 1
+  price: 0
+  unlockedByDefault: 1
+  description: Dependable starter reel for everyday catches.
+  castDistanceBonus: 0
+  castControlBonus: 0
+  reelSpeedMultiplier: 1
+  resistanceControl: 0
+  maxStrengthKg: 2.5
+  durabilityMultiplier: 1
+  biteSpeedMultiplier: 1
+  uncommonWeightMultiplier: 1
+  rareWeightMultiplier: 1
+  freshwaterAttractionMultiplier: 1

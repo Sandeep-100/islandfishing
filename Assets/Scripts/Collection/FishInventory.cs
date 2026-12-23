@@ -36,6 +36,38 @@ namespace IslandFishing.Collection
             return item;
         }
 
+        public FishInventoryItem FindByCatchId(string catchId)
+        {
+            if (string.IsNullOrEmpty(catchId))
+                return null;
+
+            for (int i = 0; i < _items.Count; i++)
+            {
+                if (_items[i].catchId == catchId)
+                {
+                    return _items[i];
+                }
+            }
+            return null;
+        }
+
+        public bool RemoveCatch(string catchId)
+        {
+            if (string.IsNullOrEmpty(catchId))
+                return false;
+
+            for (int i = 0; i < _items.Count; i++)
+            {
+                if (_items[i].catchId == catchId)
+                {
+                    _items.RemoveAt(i);
+                    OnInventoryChanged?.Invoke();
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public int GetCountBySpecies(string speciesName)
         {
             int count = 0;

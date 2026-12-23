@@ -76,6 +76,17 @@ namespace IslandFishing.Collection
             OnCollectionUpdated?.Invoke();
         }
 
+        public bool RemoveFromInventory(string catchId)
+        {
+            bool removed = _inventory.RemoveCatch(catchId);
+            if (removed)
+            {
+                SaveCollection();
+                OnCollectionUpdated?.Invoke();
+            }
+            return removed;
+        }
+
         public FishDiscoveryRecord GetDiscoveryRecord(string speciesName)
         {
             if (string.IsNullOrEmpty(speciesName))

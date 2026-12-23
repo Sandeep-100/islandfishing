@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75cb5942e9519524cb6cebc54ad4df5d, type: 3}
+  m_Name: WaterProfile_Pond
+  m_EditorClassIdentifier: Assembly-CSharp::IslandFishing.Environment.WaterProfile
+  shallowColor: {r: 0.22, g: 0.84, b: 0.76, a: 0.48}
+  deepColor: {r: 0.07, g: 0.42, b: 0.5, a: 0.86}
+  foamColor: {r: 0.92, g: 0.98, b: 0.98, a: 0.58}
+  absorptionRate: 0.72
+  shoreFadeDistance: 0.42
+  foamDistance: 0.55
+  waveSpeed: 0.38
+  waveScale: 0.52
+  waveHeight: 0.03
+  normalStrength: 0.22
+  fresnelPower: 3.2
+  reflectionStrength: 0.78
+  probeBlend: 0.6
+  specularPower: 180
+  specularIntensity: 1.35
+  sparkleStrength: 0.6
+  causticsStrength: 0.42
+  causticsScale: 0.82

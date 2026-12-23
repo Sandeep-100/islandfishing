@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9914bc2b2715d674f8232e67a3e9fdba, type: 3}
+  m_Name: Fish_Bluegill
+  m_EditorClassIdentifier: Assembly-CSharp::IslandFishing.Fishing.FishData
+  fishName: Bluegill
+  rarity: 0
+  previewTint: {r: 0.28, g: 0.56, b: 0.82, a: 1}
+  minWeightKg: 0.25
+  maxWeightKg: 0.9
+  baseSellingValue: 12
+  catchDifficulty: 0.2
+  resistance: 0.18
+  spawnWeight: 65

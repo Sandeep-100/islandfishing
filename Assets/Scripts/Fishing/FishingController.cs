@@ -48,6 +48,12 @@ namespace IslandFishing.Fishing
 
         private FishingState _state = FishingState.Inactive;
         private FishData _hookedFish;
+
+        public bool IsInFishingMode => _state != FishingState.Inactive;
+        public bool IsWaitingForBite => _state == FishingState.WaitingForBite;
+        public bool IsBiteActive => _state == FishingState.BiteActive;
+        public bool IsReeling => _state == FishingState.Reeling;
+        public bool IsCatchDecision => _state == FishingState.CatchDecision;
         private FishCatchResult _pendingCatch;
         private float _reelProgress;
         private float _reelSpeedMultiplier = 1f;

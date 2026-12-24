@@ -32,6 +32,11 @@ namespace IslandFishing.Player
         private float _verticalVelocity;
         private bool _movementEnabled = true;
 
+        public float HorizontalSpeed => _horizontalVelocity.magnitude;
+        public float VerticalSpeed => _verticalVelocity;
+        public bool IsGrounded => _controller != null && _controller.isGrounded;
+        public bool IsMovementEnabled => _movementEnabled;
+
         public void SetMovementEnabled(bool enabled)
         {
             _movementEnabled = enabled;
